@@ -1,5 +1,4 @@
-1. * Fork (https://github.com/IBM/cloudland/fork)
-1. * Fork (https://github.com/IBM/cloudland/fork)
+
 1. * Fork (https://github.com/IBM/cloudland/fork)
 1. * Install Cloudland, refer to [Build](build) and [Installation](installation)
 1. * Create a feature branch
