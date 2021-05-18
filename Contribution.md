@@ -1,1 +1,0 @@
-https://github.com/IBM/cloudland/wiki/Contribution
