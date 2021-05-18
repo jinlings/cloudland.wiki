@@ -1,52 +1,134 @@
-~
-~
-~
-~
-~
-~
-~
--- INSERT --
-1. * Fork (https://github.com/IBM/cloudland/fork)
-1. * Install Cloudland, refer to [Build](build) and [Installation](installation)
-1. * Create a feature branch
-1. * Commit your changes
-1. * Rebase your local changes against the master branch
-1. * Create new Pull Request
+# Steps to install CloudLand
+When all the [prequisites](#prequisites) are met and the [conf.json](#confjson) is prepared:
+1. Install from RPM package (from controller):
+    ```
+   # Switch to cland
+   su - cland
 
-Legal
+   # Install via yum
+   yum -y install cloudland-<ver>-<rel>.<arch>.rpm
 
-We simply ask that when submitting a patch for review, the developer must include a sign-off statement in the commit message.
+   # Copy conf.json to /opt/cloudland/deploy
+   cp <path-to>/conf.json /opt/cloudland/deploy
 
-Here is an example Signed-off-by line, which indicates that the submitter accepts the DCO:
+   # Deploy controller and compute nodes
+   cd /opt/cloudland/deploy
+   ./deploy.sh
 
-Signed-off-by: John Doe <john.doe@example.com>
+   # Verify: access https://[controller-ip] from web browser and use default "admin/passw0rd" to login. Please change admin's password immediately.
 
-You can include this automatically when you commit a change to your local git repository using the following command:
+2. Install from source code (from controller, which is also the build server):
+    ```
+    # Build from source
+    # Refer to [Build]
 
-git commit -s
+    # Switch to cland
+    su - cland
 
-~
-~
-~
-~
-~
-~
-~
-~
-~
-~
-~
-~
-~
-~
-~
-~
-~
-~
--- INSERT --
-1. * Fork (https://github.com/IBM/cloudland/fork)
-1. * Fork (https://github.com/IBM/cloudland/fork)
-1. * Fork (https://github.com/IBM/cloudland/fork)
+    # Copy conf.json to /opt/cloudland/deploy
+    cp <path-to>/conf.json /opt/cloudland/deploy
+
+    # Deploy controller and compute nodes
+    cd /opt/cloudland/deploy
+    ./deploy.sh
+
+    # Verify: access https://[controller-ip] from web browser and use default "admin/passw0rd" to login. Please change admin's password immediately.
+    ```
+3. Deploy new compute node(s) after installation
+   ```
+   # Prepare new compute node
+   # Refer to [Prequisites : For each compute nodes]
+
+   # Add new compute node(s) configuration to conf.json
+   # Important: all ids must be continuous in conf.json
+   # Refer to [conf.json] (below)
+
+   # Deploy new compute node, inclusive [begin_id, end_id]
+   cd /opt/cloudland/deploy
+   ./deploy_compute.sh begin_id end_id
+   ```
+4. Update compute node(s) after installation
+    ```
+    # Prepare new compute node if the configurations are changed
+    # Refer to [Prequisites : For each compute nodes]
+
+    # Update the configurations of conf.json if they are changed
+    # Refer to [conf.json] (below)
+
+    # Build and install new binaries if source codes are changed
+    # Refer to [Build]
+
+    # Update compute node, inclusive [begin_id, end_id]
+    cd /opt/cloudland/deploy
+    ./deploy_compute.sh begin_id end_id
+* Note:
+  * 'admin password' and 'database password' will be asked in the first time installation.
+  * 'admin password' is used to login the controller (via admin:admin_password). User can change it later.
+  * 'database password' is used by cloudland to access postgresql. In current release, it's saved in /opt/cloudland/web/clui/conf/config.toml after deployment. So if user wants to change the password, config.toml needs to be changed too to make sure cloudland can access postgresql successfully.
+  * These two passwords will NOT be asked again when user upgrades CloudLand.
+
+# About build server, controller and compute nodes
+Logically, there are three types of roles in CloudLand:
+1. Build server:
+   - Refer to [Build](Build.md) for more information. It's used to build the binaries (SCI, CloudLand, CLUI, etc.).
+2. Controller:
+   - The node which user uses to manange all resources, like compute nodes (hypervisors), network, VMs, images, etc.
+   - User accesses controller via https://[controller-ip]
+3. Compute nodes (hypervisors):
+   - The nodes which create VMs.
+
+Note:
+1. In current release, the architecture of all nodes are the same, like s390x, or x86_64, etc.
+2. For development, the Build Server and Controller can be the same machine. After [building](Build.md), CloudLand can be installed directly after preparing [compute nodes](#prequisites) and the [conf.json](#confjson)
+3. Controller can be a compute node too, which means the deploy.sh will apply the compute node role to controller.
+
+# [Prequisites](#prequisites)
+
+## Suggested hardware specs
+- CPU: >=4
+- Memory: >=8G
+- Disk: disk1 >= 500G, disk2 >= 500G, disk1 is for compute and disk2 is for storage. For development or a quick trying, it is fine to use a single small disk like 10G.
+
+## Suggested OS for build server, controller and compute nodes
+- Red Hat Enterprise Linux 8.3 or above
+## Controller:
+1. yum is used to install following softwares, and you may need to install *epel* repo first:
+   - **ansible jq gnutls-utils iptables iptables-services postgresql postgresql-server postgresql-contrib**
+2. user '**cland**' is added and granted (for ansible deployment)
+   ```
+   useradd cland
+   echo 'cland ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers.d/cland
+   ```
+3. **cland.key** and **cland.key.pub** are generated under **/home/cland/.ssh** and cland.key.pub has been added to /home/cland/.ssh/authorized_keys for ansilbe deployment
+   ```
+   su - cland
+
+   # create .ssh and authorized_keys if they don't exist, and change their mode
+   mkdir -p ~/.ssh
+   chmod 700 ~/.ssh
+   touch ~/.ssh/authorized_keys
+   chmod 600 ~/.ssh/authorized_keys
+
+   # generate cland.key and cland.key.pub
+   yes y | ssh-keygen -t rsa -N "" -f /home/cland/.ssh/cland.key
+
+   # add cland.key.pub to authorized_keys
+   cat /home/cland/.ssh/cland.key.pub >> /home/cland/.ssh/authorized_keys
+   ```
+
+## Compute nodes:
+1. yum is used to install following softwares, and you may need to install *epel* repo first:
+   1. **sqlite jq mkisofs NetworkManager net-tools iptables iptables-services**
+   2. For KVM on x86_64 and KVM on s390x:
+      1. **Compute node uses KVM to manage virtual machines**
+      2. **qemu-img libvirt libvirt-client dnsmasq keepalived dnsmasq-utils conntrack-tools**
+   3. For z/VM:
+      1. (Current release) Assume [feilong](https://github.com/openmainframeproject/feilong) has been installed and it's providing service via http://127.0.0.1:8080, refer to its [repo](https://github.com/openmainframeproject/feilong) and [document](https://cloudlib4zvm.readthedocs.io/en/latest/index.html) for more information.
+2. user '**cland**' is added and granted (for ansible deployment)
+   ```
+   useradd cland
+   echo 'cland ALL=(ALL) NOPASSWD:ALL' >> /etc/sudoers.d/cland
+   ```
 3. The **cland.key.pub** from controller are added to the **/home/cland/.ssh/authorized_keys** on each compute node
     - use ssh-copy-id from controller
     - or, copy cland.key.pub from controller and paste the content to the /home/cland/.ssh/authorized_keys on each compute node directly
